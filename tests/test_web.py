@@ -53,3 +53,19 @@ def test_server_routes(server):
         urllib.request.urlopen(server + "/nope")
     assert e.value.code == 404
     e.value.close()
+
+
+def test_serve_opens_browser_once_listening(monkeypatch):
+    import http.server
+    import socket
+
+    seen = []
+
+    def fake_forever(self):
+        port = int(seen[0].rsplit(":", 1)[1])
+        with socket.create_connection(("127.0.0.1", port), timeout=2):  # listening when on_ready fired
+            seen.append("connected")
+
+    monkeypatch.setattr(http.server.ThreadingHTTPServer, "serve_forever", fake_forever)
+    web.serve("127.0.0.1", 0, on_ready=seen.append)
+    assert seen[0].startswith("http://127.0.0.1:") and seen[1] == "connected"

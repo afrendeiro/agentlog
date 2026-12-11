@@ -2,6 +2,7 @@
 
 import json
 from collections import defaultdict
+from collections.abc import Callable
 from datetime import date, datetime, timedelta
 from html import escape
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -174,9 +175,12 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
 
-def serve(host: str, port: int) -> None:
+def serve(host: str, port: int, on_ready: Callable[[str], None] | None = None) -> None:
     server = ThreadingHTTPServer((host, port), Handler)
-    print(f"agentlog: http://{host}:{port}")
+    url = f"http://{host}:{server.server_address[1]}"
+    print(f"agentlog: {url}", flush=True)
+    if on_ready:  # the port is bound now, so a browser opened here finds the page
+        on_ready(url)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

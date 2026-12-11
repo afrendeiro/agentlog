@@ -120,7 +120,11 @@ def opencode_root_cached(sid: str) -> str:
 
 def summarize_group(rows: list[dict]) -> None:
     for r in rows:
-        s = claude.load(claude.find(r["session_id"])) if r["harness"] == "claude" else opencode.load(r["session_id"])
+        if r["harness"] == "claude":
+            path = claude.find(r["session_id"])
+            s = claude.load(path) if path else None  # the transcript can be gone (Claude Code cleans up old ones)
+        else:
+            s = opencode.load(r["session_id"])
         if s is None:
             continue
         prev = store.previous_entry(store.load(), r["project"], r["start"])
@@ -231,11 +235,15 @@ def cmd_render(a: argparse.Namespace) -> None:
 def cmd_serve(a: argparse.Namespace) -> None:
     from . import web
 
-    if a.open:
-        import webbrowser
+    web.serve(a.host, a.port, on_ready=open_browser if a.open else None)
 
-        webbrowser.open(f"http://{a.host}:{a.port}")
-    web.serve(a.host, a.port)
+
+def open_browser(url: str) -> None:
+    """Open url in the user's browser without its chatter (e.g. Chromium's) landing in our terminal."""
+    subprocess.Popen(
+        [sys.executable, "-c", "import sys, webbrowser; webbrowser.open(sys.argv[1])", url],
+        stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True,
+    )  # fmt: skip
 
 
 def cmd_html(a: argparse.Namespace) -> None:

@@ -87,6 +87,17 @@ def test_failed_summary_is_retried_next_sync(monkeypatch, repo, capsys):
         session=None, harness="all", since=None, force=False))  # fmt: skip
 
 
+def test_unsummarised_session_whose_transcript_is_gone_is_skipped(monkeypatch, repo, fake_summarizer):
+    path = write_claude("gone", claude_rows(str(repo), start="2026-01-01T10:00"))
+    run(monkeypatch, "sync", "--no-summary")
+    path.unlink()
+    write_claude("s2", claude_rows(str(repo), start="2026-01-02T10:00"))
+    run(monkeypatch, "sync")
+    recs = store.load()
+    assert recs["claude:gone"]["summary"] is None  # kept in the log, just not summarised
+    assert [k for k, _ in fake_summarizer] == ["claude:s2"]
+
+
 def test_agent_note_is_kept_until_forced(monkeypatch, repo, fake_summarizer, capsys):
     path = write_claude("s1", claude_rows(str(repo)))
     run(monkeypatch, "note", "--harness", "claude", "--cwd", str(repo),
